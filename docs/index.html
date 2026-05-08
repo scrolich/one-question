@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>One Question</title>
+    <style>
+        :root {
+            --bg: #0f0f0f;
+            --card: #1a1a1a;
+            --text: #f0f0f0;
+            --sub: #a0a0a0;
+            --accent: #e85d75;
+            --green: #4caf84;
+            --border: #2a2a2a;
+            --msg-other: #2a2a2a;
+            --msg-mine: #e85d75;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px;
+            overflow: hidden;
+        }
+        h1 { font-size: 28px; margin-bottom: 6px; }
+        .subtitle { color: var(--sub); margin-bottom: 24px; font-size: 14px; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 16px; }
+        input, textarea, select {
+            width: 100%; padding: 14px; border: 1px solid var(--border);
+            border-radius: 12px; background: var(--bg); color: var(--text);
+            font-size: 16px; font-family: inherit; margin-bottom: 12px; outline: none;
+        }
+        input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+        textarea { resize: none; height: 120px; }
+        .btn {
+            width: 100%; padding: 14px; border: none; border-radius: 12px;
+            font-size: 16px; font-weight: 600; cursor: pointer;
+            background: var(--accent); color: white;
+        }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn-outline {
+            background: transparent; border: 1px solid var(--border);
+            color: var(--text); padding: 10px 14px; border-radius: 12px;
+            cursor: pointer; text-align: left; width: 100%; font-size: 14px; margin-bottom: 8px;
+        }
+        .hidden { display: none !important; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+        .tab {
+            flex: 1; padding: 10px; text-align: center;
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 10px; cursor: pointer; font-size: 14px;
+        }
+        .tab.active { border-color: var(--accent); color: var(--accent); }
+        .streak { color: var(--accent); font-weight: 700; }
+        .timer { color: #ff9800; font-size: 13px; margin-bottom: 10px; }
+        .err { color: #e85d75; font-size: 13px; margin-bottom: 10px; padding: 8px 12px; background: rgba(232,93,117,0.1); border-radius: 8px; }
+        .live-dot { display: inline-block; width: 8px; height: 8px; background: var(--green); border-radius: 50%; margin-right: 6px; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+        .question-text { font-size: 20px; line-height: 1.5; margin-bottom: 20px; font-style: italic; }
+        .answer-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 10px; }
+        .answer-text { font-size: 15px; line-height: 1.5; margin-bottom: 10px; }
+        .answer-meta { color: var(--sub); font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+        .like-btn { background: none; border: 1px solid var(--border); color: var(--green); padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 13px; }
+        #chat-messages { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; height: 45vh; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+        #chat-messages::-webkit-scrollbar { display: none; }
+        .msg-bubble { max-width: 80%; padding: 10px 14px; border-radius: 18px; font-size: 15px; line-height: 1.4; word-wrap: break-word; }
+        .msg-mine { align-self: flex-end; background: var(--msg-mine); color: white; border-bottom-right-radius: 4px; margin-left: 40px; }
+        .msg-other { align-self: flex-start; background: var(--msg-other); color: var(--text); border-bottom-left-radius: 4px; margin-right: 40px; }
+        .msg-sender { font-size: 11px; margin-bottom: 2px; opacity: 0.7; }
+        #telegram-partner { color: var(--green); font-size: 14px; padding: 8px 12px; background: rgba(76,175,132,0.1); border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<!-- ЭКРАН АВТОРИЗАЦИИ -->
+<div id="screen-auth">
+    <h1>One Question</h1>
+    <p class="subtitle">Один вопрос в день. Без фото. Только слова.</p>
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('login')">Вход</div>
+        <div class="tab" onclick="switchTab('register')">Регистрация</div>
+    </div>
+    <div id="form-login" class="card">
+        <div id="auth-error" class="err hidden"></div>
+        <input type="email" id="login-email" placeholder="Email">
+        <input type="password" id="login-password" placeholder="Пароль">
+        <button class="btn" onclick="login()">Войти</button>
+    </div>
+    <div id="form-register" class="card hidden">
+        <div id="reg-error" class="err hidden"></div>
+        <input type="email" id="reg-email" placeholder="Email">
+        <input type="password" id="reg-password" placeholder="Пароль (мин 6)">
+        <input type="text" id="reg-name" placeholder="Имя">
+        <input type="number" id="reg-age" placeholder="Возраст" min="16" max="120">
+        <select id="reg-gender"><option value="female">Женский</option><option value="male">Мужской</option></select>
+        <input type="text" id="reg-city" placeholder="Город (необязательно)">
+        <input type="text" id="reg-telegram" placeholder="Telegram (@username)">
+        <button class="btn" onclick="register()">Зарегистрироваться</button>
+    </div>
+</div>
+
+<!-- ГЛАВНЫЙ ЭКРАН -->
+<div id="screen-main" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h1>One Question</h1>
+        <span id="streak-badge" class="streak" style="font-size:20px;"></span>
+    </div>
+    <p class="subtitle" id="question-date"></p>
+    <div id="question-area" class="card">
+        <div class="question-text" id="question-text">Загрузка...</div>
+        <textarea id="answer-input" placeholder="Твой ответ..." maxlength="300"></textarea>
+        <div id="answer-error" class="err hidden"></div>
+        <div id="already-answered" class="hidden" style="color:var(--green);margin-bottom:12px;">✓ Ты уже ответил(а)</div>
+        <button class="btn" id="submit-answer-btn" onclick="submitAnswer()">Ответить</button>
+    </div>
+    <div class="tabs">
+        <div class="tab active" onclick="switchMainTab('feed')"><span class="live-dot"></span>Ответы</div>
+        <div class="tab" onclick="switchMainTab('chats')">Чаты</div>
+    </div>
+    <div id="feed-area"><div id="answers-list"></div></div>
+    <div id="chats-area" class="hidden"><div id="chats-list"></div></div>
+</div>
+
+<!-- ЭКРАН ЧАТА -->
+<div id="screen-chat" class="hidden">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+        <button onclick="closeChat()" style="width:36px;height:36px;min-width:36px;border:1px solid var(--border);border-radius:50%;background:var(--card);color:var(--text);font-size:18px;cursor:pointer;">←</button>
+        <span style="font-weight:600;">Чат</span>
+        <button onclick="editProfile()" style="margin-left:auto;background:none;border:1px solid var(--border);color:var(--sub);border-radius:20px;padding:4px 12px;cursor:pointer;font-size:13px;">✎</button>
+    </div>
+    <button id="share-telegram-btn" class="btn-outline hidden" onclick="shareMyTelegram()">📩 Поделиться своим Telegram</button>
+    <div id="telegram-partner" class="hidden"></div>
+    <div class="timer" id="chat-timer"></div>
+    <div id="chat-messages"></div>
+    <div style="display:flex;gap:8px;align-items:flex-end;margin-top:12px;">
+        <input type="text" id="chat-input" placeholder="Сообщение..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendChatMessage();}" style="flex:1;margin-bottom:0;">
+        <button onclick="sendChatMessage()" style="width:44px;height:44px;min-width:44px;border:none;border-radius:50%;background:var(--accent);color:white;font-size:20px;cursor:pointer;">➤</button>
+    </div>
+</div>
+
+<script>
+const API = 'https://320e2884d56f15ab-185-189-46-98.serveousercontent.com';
+let token = localStorage.getItem('token');
+let currentUser = null;
+let currentQuestionId = null;
+let activeMatchId = localStorage.getItem('activeMatchId') || null;
+let chatRefresh = null, feedRefresh = null, partnerTelegram = null;
+let likedAnswers = new Set();
+
+// ========== НАВИГАЦИЯ ==========
+function goTo(screen) {
+    document.getElementById('screen-auth').classList.add('hidden');
+    document.getElementById('screen-main').classList.add('hidden');
+    document.getElementById('screen-chat').classList.add('hidden');
+    document.getElementById('screen-'+screen).classList.remove('hidden');
+}
+
+// ========== СТАРТ ==========
+if (token) {
+    loadProfile();
+} else {
+    goTo('auth');
+}
+
+// ========== АВТОРИЗАЦИЯ ==========
+function switchTab(tab) {
+    document.querySelectorAll('#screen-auth .tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('form-login').classList.add('hidden');
+    document.getElementById('form-register').classList.add('hidden');
+    if (tab === 'login') {
+        document.querySelector('#screen-auth .tab:first-child').classList.add('active');
+        document.getElementById('form-login').classList.remove('hidden');
+    } else {
+        document.querySelector('#screen-auth .tab:last-child').classList.add('active');
+        document.getElementById('form-register').classList.remove('hidden');
+    }
+}
+
+async function login() {
+    const email = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-password').value;
+    const err = document.getElementById('auth-error');
+    err.classList.add('hidden');
+    if (!email || !password) { err.textContent = 'Заполни все поля'; err.classList.remove('hidden'); return; }
+    const res = await fetch(API+'/auth/login', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({email, password})
+    });
+    const data = await res.json();
+    if (!res.ok) { err.textContent = data.detail; err.classList.remove('hidden'); return; }
+    token = data.access_token;
+    localStorage.setItem('token', token);
+    loadProfile();
+}
+
+async function register() {
+    const email = document.getElementById('reg-email').value.trim();
+    const password = document.getElementById('reg-password').value;
+    const name = document.getElementById('reg-name').value.trim();
+    const age = parseInt(document.getElementById('reg-age').value);
+    const gender = document.getElementById('reg-gender').value;
+    const city = document.getElementById('reg-city').value.trim() || null;
+    const telegram_link = document.getElementById('reg-telegram').value.trim() || null;
+    const err = document.getElementById('reg-error');
+    err.classList.add('hidden');
+    if (!email || !password || !name || !age) { err.textContent = 'Заполни все поля'; err.classList.remove('hidden'); return; }
+    if (!email.includes('@') || !email.includes('.')) { err.textContent = 'Некорректный email'; err.classList.remove('hidden'); return; }
+    if (password.length < 6) { err.textContent = 'Пароль — минимум 6 символов'; err.classList.remove('hidden'); return; }
+    const res = await fetch(API+'/auth/register', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({email, password, name, age, gender, city, telegram_link})
+    });
+    const data = await res.json();
+    if (!res.ok) { err.textContent = data.detail; err.classList.remove('hidden'); return; }
+    token = data.access_token;
+    localStorage.setItem('token', token);
+    loadProfile();
+}
+
+// ========== ПРОФИЛЬ ==========
+async function loadProfile() {
+    const res = await fetch(API+'/users/me', {headers:{'Authorization':'Bearer '+token}});
+    if (!res.ok) { localStorage.clear(); token = null; goTo('auth'); return; }
+    currentUser = await res.json();
+    if (activeMatchId) {
+        openChat(activeMatchId);
+    } else {
+        goTo('main');
+        loadQuestion();
+        if (feedRefresh) clearInterval(feedRefresh);
+        feedRefresh = setInterval(loadAnswers, 3000);
+    }
+}
+
+async function editProfile() {
+    const tg = prompt('Твой Telegram (@username):', currentUser.telegram_link || '');
+    if (tg === null) return;
+    const res = await fetch(API+'/users/me', {
+        method: 'PATCH', headers: {'Content-Type':'application/json','Authorization':'Bearer '+token},
+        body: JSON.stringify({telegram_link: tg || null})
+    });
+    if (res.ok) { currentUser.telegram_link = tg; alert('Сохранено!'); }
+}
+
+// ========== ВОПРОС ДНЯ ==========
+async function loadQuestion() {
+    const res = await fetch(API+'/questions/today', {headers:{'Authorization':'Bearer '+token}});
+    if (!res.ok) { document.getElementById('question-text').textContent = 'Нет вопроса.'; return; }
+    const q = await res.json();
+    currentQuestionId = q.id;
+    document.getElementById('question-text').textContent = q.text;
+    document.getElementById('question-date').textContent = new Date(q.scheduled_date).toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'});
+    checkIfAnswered();
+}
+
+async function checkIfAnswered() {
+    const res = await fetch(API+'/users/me', {headers:{'Authorization':'Bearer '+token}});
+    if (res.ok) {
+        const u = await res.json();
+        const today = new Date().toISOString().split('T')[0];
+        if (u.last_answer_date && u.last_answer_date.startsWith(today)) {
+            document.getElementById('already-answered').classList.remove('hidden');
+            document.getElementById('submit-answer-btn').disabled = true;
+            document.getElementById('answer-input').value = '';
+        }
+    }
+    loadAnswers();
+}
+
+async function submitAnswer() {
+    const text = document.getElementById('answer-input').value.trim();
+    if (!text || !currentQuestionId) return;
+    const res = await fetch(API+'/answers/', {
+        method: 'POST', headers: {'Content-Type':'application/json','Authorization':'Bearer '+token},
+        body: JSON.stringify({question_id: currentQuestionId, text})
+    });
+    const data = await res.json();
+    if (!res.ok) { document.getElementById('answer-error').textContent = data.detail; document.getElementById('answer-error').classList.remove('hidden'); return; }
+    document.getElementById('already-answered').classList.remove('hidden');
+    document.getElementById('submit-answer-btn').disabled = true;
+    document.getElementById('answer-input').value = '';
+    document.getElementById('streak-badge').textContent = '🔥 ' + data.streak;
+    loadAnswers();
+}
+
+// ========== ЛЕНТА ==========
+async function loadAnswers() {
+    const c = document.getElementById('answers-list');
+    const res = await fetch(API+'/answers/feed?limit=30', {headers:{'Authorization':'Bearer '+token}});
+    if (!res.ok) return;
+    const answers = await res.json();
+    const filtered = answers.filter(a => !likedAnswers.has(a.answer_id));
+    if (filtered.length === 0) { c.innerHTML = '<p style="color:var(--sub);text-align:center;padding:20px;">Нет новых ответов.</p>'; return; }
+    c.innerHTML = filtered.map(a => `
+        <div class="answer-card" id="card-${a.answer_id}">
+            <div class="answer-text">"${a.text.replace(/</g,'&lt;')}"</div>
+            <div class="answer-meta">
+                <span>${a.gender==='male'?'♂':'♀'} ${a.age} лет</span>
+                <button class="like-btn" onclick="likeAnswer('${a.answer_id}',this)">✨ Хочу услышать больше</button>
+            </div>
+        </div>`).join('');
+}
+
+async function likeAnswer(id, btn) {
+    if (btn.disabled) return;
+    btn.textContent = '...'; btn.disabled = true;
+    const res = await fetch(API+'/matches/like', {
+        method: 'POST', headers: {'Content-Type':'application/json','Authorization':'Bearer '+token},
+        body: JSON.stringify({answer_id: id})
+    });
+    const data = await res.json();
+    if (!res.ok) { btn.textContent = data.detail; setTimeout(() => { const c = document.getElementById('card-'+id); if (c) c.remove(); likedAnswers.add(id); }, 1000); return; }
+    if (data.status === 'match') alert('💫 Мэтч с '+data.other_user_name+'!');
+    likedAnswers.add(id);
+    const card = document.getElementById('card-'+id);
+    if (card) { card.style.opacity = '0'; setTimeout(() => card.remove(), 300); }
+}
+
+function switchMainTab(tab) {
+    document.querySelectorAll('#screen-main .tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('feed-area').classList.add('hidden');
+    document.getElementById('chats-area').classList.add('hidden');
+    if (tab === 'feed') {
+        document.querySelector('#screen-main .tab:first-child').classList.add('active');
+        document.getElementById('feed-area').classList.remove('hidden');
+        loadAnswers();
+    } else {
+        document.querySelector('#screen-main .tab:last-child').classList.add('active');
+        document.getElementById('chats-area').classList.remove('hidden');
+        loadMatches();
+    }
+}
+
+// ========== ЧАТЫ ==========
+async function loadMatches() {
+    const c = document.getElementById('chats-list');
+    const res = await fetch(API+'/matches/', {headers:{'Authorization':'Bearer '+token}});
+    if (!res.ok) return;
+    const matches = await res.json();
+    if (matches.length === 0) { c.innerHTML = '<p style="color:var(--sub);text-align:center;padding:20px;">Нет активных чатов.</p>'; return; }
+    c.innerHTML = matches.map(m => `
+        <div class="card" style="cursor:pointer;" onclick="openChat('${m.match_id}')">
+            <div style="font-weight:600;">${m.other_user_name}</div>
+            <div class="timer">Истекает: ${new Date(m.chat_expires_at).toLocaleString('ru-RU')}</div>
+        </div>`).join('');
+}
+
+function openChat(id) {
+    activeMatchId = id;
+    localStorage.setItem('activeMatchId', id);
+    goTo('chat');
+    if (feedRefresh) clearInterval(feedRefresh);
+    loadChatMessages();
+    loadPartnerTelegram();
+    if (chatRefresh) clearInterval(chatRefresh);
+    chatRefresh = setInterval(() => { loadChatMessages(); loadPartnerTelegram(); }, 2000);
+}
+
+function closeChat() {
+    activeMatchId = null; partnerTelegram = null;
+    localStorage.removeItem('activeMatchId');
+    if (chatRefresh) clearInterval(chatRefresh);
+    goTo('main');
+    loadQuestion();
+    if (feedRefresh) clearInterval(feedRefresh);
+    feedRefresh = setInterval(loadAnswers, 3000);
+}
+
+async function loadChatMessages() {
+    if (!activeMatchId) return;
+    const res = await fetch(API+'/matches/'+activeMatchId+'/messages', {headers:{'Authorization':'Bearer '+token}});
+    if (res.status === 410) { document.getElementById('chat-messages').innerHTML = '<p style="color:var(--accent);">Чат истёк</p>'; clearInterval(chatRefresh); return; }
+    if (!res.ok) return;
+    const messages = await res.json();
+    document.getElementById('chat-messages').innerHTML = messages.map(m => {
+        const isMine = m.sender_id === currentUser.id;
+        return `<div class="msg-bubble ${isMine?'msg-mine':'msg-other'}"><div class="msg-sender">${isMine?'Вы':'Собеседник'}</div><div>${m.text.replace(/</g,'&lt;')}</div></div>`;
+    }).join('');
+    document.getElementById('chat-messages').scrollTop = 9999;
+}
+
+async function sendChatMessage() {
+    const text = document.getElementById('chat-input').value.trim();
+    if (!text || !activeMatchId) return;
+    await fetch(API+'/matches/'+activeMatchId+'/messages', {
+        method: 'POST', headers: {'Content-Type':'application/json','Authorization':'Bearer '+token},
+        body: JSON.stringify({text})
+    });
+    document.getElementById('chat-input').value = '';
+    loadChatMessages();
+}
+
+async function loadPartnerTelegram() {
+    if (!activeMatchId) return;
+    const res = await fetch(API+'/matches/'+activeMatchId+'/partner', {headers:{'Authorization':'Bearer '+token}});
+    if (!res.ok) return;
+    const data = await res.json();
+    const btn = document.getElementById('share-telegram-btn');
+    const info = document.getElementById('telegram-partner');
+    if (currentUser && currentUser.telegram_link) {
+        btn.classList.remove('hidden');
+        btn.textContent = '📩 Поделиться своим Telegram';
+        btn.disabled = false;
+    } else {
+        btn.classList.remove('hidden');
+        btn.textContent = '✏️ Добавь Telegram в профиле (✎)';
+        btn.disabled = true;
+    }
+    if (data.telegram_link) {
+        partnerTelegram = data.telegram_link;
+        info.textContent = '📩 Telegram: ' + data.telegram_link + ' (нажми, чтобы скопировать)';
+        info.classList.remove('hidden');
+        info.onclick = () => { navigator.clipboard.writeText(partnerTelegram); info.textContent = '✅ Скопировано!'; setTimeout(() => { info.textContent = '📩 Telegram: ' + partnerTelegram + ' (нажми, чтобы скопировать)'; }, 2000); };
+    } else {
+        info.classList.add('hidden');
+    }
+}
+
+async function shareMyTelegram() {
+    if (!currentUser || !currentUser.telegram_link || !activeMatchId) return;
+    await fetch(API+'/matches/'+activeMatchId+'/share-telegram', {
+        method: 'POST', headers: {'Content-Type':'application/json','Authorization':'Bearer '+token}
+    });
+    document.getElementById('share-telegram-btn').textContent = '✅ Отправлено!';
+    setTimeout(() => { document.getElementById('share-telegram-btn').textContent = '📩 Поделиться своим Telegram'; }, 2000);
+}
+</script>
+</body>
+</html>

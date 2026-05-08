@@ -68,12 +68,26 @@ async def like_answer(data: LikeCreate, current_user: User = Depends(get_current
 @router.get("/", response_model=List[MatchOut])
 async def get_my_matches(current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     result = await db.execute(
-        select(Match).where(Match.user_id == current_user.id, Match.is_mutual == True)
+        select(Match).where(
+            Match.is_mutual == True,
+            (Match.user_id == current_user.id) | (Match.liked_user_id == current_user.id)
+        )
     )
     matches = result.scalars().all()
-    out = []
+
+    # Убираем дубликаты: одна пара = один чат
+    seen_pairs = set()
+    unique_matches = []
     for m in matches:
-        other_user = await db.get(User, m.liked_user_id)
+        pair = tuple(sorted([str(m.user_id), str(m.liked_user_id)]))
+        if pair not in seen_pairs:
+            seen_pairs.add(pair)
+            unique_matches.append(m)
+
+    out = []
+    for m in unique_matches:
+        other_user_id = m.liked_user_id if m.user_id == current_user.id else m.user_id
+        other_user = await db.get(User, other_user_id)
         out.append(MatchOut(
             match_id=m.id,
             other_user_name=other_user.name,
@@ -149,3 +163,38 @@ async def extend_chat(match_id: str, current_user: User = Depends(get_current_us
         "chat_expires_at": match.chat_expires_at.isoformat(),
         "price_rub": settings.CHAT_EXTEND_PRICE_RUB,
     }
+@router.get("/{match_id}/partner")
+async def get_partner_info(match_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    result = await db.execute(
+        select(Match).where(
+            Match.id == match_id,
+            Match.is_mutual == True,
+            ((Match.user_id == current_user.id) | (Match.liked_user_id == current_user.id))
+        )
+    )
+    match = result.scalar_one_or_none()
+    if not match:
+        raise HTTPException(status_code=404, detail="Чат не найден")
+
+    other_user_id = match.liked_user_id if match.user_id == current_user.id else match.user_id
+    other_user = await db.get(User, other_user_id)
+    return {"telegram_link": other_user.telegram_link}
+
+@router.post("/{match_id}/share-telegram")
+async def share_telegram(match_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """Поделиться своим Telegram с собеседником."""
+    result = await db.execute(
+        select(Match).where(
+            Match.id == match_id,
+            Match.is_mutual == True,
+            ((Match.user_id == current_user.id) | (Match.liked_user_id == current_user.id))
+        )
+    )
+    match = result.scalar_one_or_none()
+    if not match:
+        raise HTTPException(status_code=404, detail="Чат не найден")
+
+    if not current_user.telegram_link:
+        raise HTTPException(status_code=400, detail="У вас не указан Telegram")
+
+    return {"status": "ok", "telegram_link": current_user.telegram_link}
